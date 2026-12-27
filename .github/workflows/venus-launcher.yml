@@ -117,8 +117,8 @@ jobs:
           }
           ''')
           # simetrik ana ekran
-          tiles=[('news_button','mcl_tab_wiki','@drawable/ic_menu_news'),('discord_button','mcl_button_discord','@drawable/ic_discord'),
-           ('custom_control_button','mcl_option_customcontrol','@drawable/ic_menu_custom_controls'),('install_jar_button','main_install_jar_file','@drawable/ic_menu_install_jar'),
+          tiles=[('news_button','mcl_tab_wiki','@drawable/ic_menu_news'),
+          ('custom_control_button','mcl_option_customcontrol','@drawable/ic_menu_custom_controls'),('install_jar_button','main_install_jar_file','@drawable/ic_menu_install_jar'),
            ('share_logs_button','main_share_logs','@android:drawable/ic_menu_share'),('open_files_button','mcl_button_open_directory','@drawable/ic_folder')]
           dock=''.join(f'''<com.kdt.mcgui.VenusButton android:id="@+id/{i}" android:tag="{n}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
            android:layout_margin="4dp" android:padding="6dp" android:gravity="center" android:background="@drawable/venus_glass" android:textColor="#FFFFFF" android:textSize="11sp"
@@ -140,6 +140,97 @@ jobs:
           {dock}</LinearLayout>
           </LinearLayout>
           </FrameLayout>''')
+          PY
+      - name: Venus ayarlar ekrani
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          M=pathlib.Path('app_pojavlauncher/src/main')
+          def sub(p,a,b):
+              f=M/p; t=f.read_text(encoding='utf-8'); assert a in t,(p,a); f.write_text(t.replace(a,b,1),encoding='utf-8')
+          # discord kaldir
+          F='java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java'
+          sub(F,'Button mDiscordButton = view.findViewById(R.id.discord_button);','')
+          sub(F,'mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));','')
+          # ayar ekranlari
+          F='java/net/kdt/pojavlaunch/prefs/screens/LauncherPreferenceFragment.java'
+          sub(F,'        view.setBackgroundColor(getResources().getColor(R.color.background_app));\n        super.onViewCreated(view, savedInstanceState);\n',
+          '''        super.onViewCreated(view, savedInstanceState);
+                  final int m = (int)(6 * getResources().getDisplayMetrics().density);
+                  getListView().addOnChildAttachStateChangeListener(new androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener() {
+                      @Override public void onChildViewAttachedToWindow(@NonNull View row) {
+                          if(row.isClickable() || row.isFocusable()) {
+                              row.setBackgroundResource(R.drawable.venus_glass);
+                              android.view.ViewGroup.MarginLayoutParams p = (android.view.ViewGroup.MarginLayoutParams) row.getLayoutParams();
+                              p.setMargins(m * 3, m, m * 3, m);
+                              row.setLayoutParams(p);
+                          }
+                          row.setAlpha(0f);
+                          row.setTranslationY(m * 5);
+                          row.animate().alpha(1f).translationY(0f).setDuration(320).start();
+                      }
+                      @Override public void onChildViewDetachedFromWindow(@NonNull View row) {}
+                  });
+          ''')
+          sub(F,'    @Override\n    public void onCreatePreferences(',
+          '''    @Override
+              public View onCreateView(@NonNull android.view.LayoutInflater inflater, @Nullable android.view.ViewGroup parent, @Nullable Bundle state) {
+                  View list = super.onCreateView(inflater, parent, state);
+                  android.widget.FrameLayout frame = new android.widget.FrameLayout(requireContext());
+                  frame.addView(new com.kdt.mcgui.VenusSky(requireContext(), null), -1, -1);
+                  frame.addView(list, -1, -1);
+                  return frame;
+              }
+
+              @Override
+              public void onCreatePreferences(''')
+          PY
+      - name: Venus avatar
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          M=pathlib.Path('app_pojavlauncher/src/main')
+          (M/'java/com/kdt/mcgui/VenusAvatar.java').write_text("""package com.kdt.mcgui;
+          import android.content.*;
+          import android.graphics.Bitmap;
+          import android.graphics.drawable.BitmapDrawable;
+          import android.net.Uri;
+          import android.util.AttributeSet;
+          import android.widget.Toast;
+          import net.kdt.pojavlaunch.PojavProfile;
+          import net.kdt.pojavlaunch.value.MinecraftAccount;
+          public class VenusAvatar extends android.widget.Button {
+            private final Runnable refresh = new Runnable() { public void run() { show(); postDelayed(this, 2000); } };
+            public VenusAvatar(Context c, AttributeSet a) {
+              super(c, a); setAllCaps(false); setStateListAnimator(null);
+              setOnClickListener(v -> {
+                MinecraftAccount acc = account();
+                if (acc == null || acc.isLocal()) {
+                  Toast.makeText(getContext(), "Skin için Microsoft hesabı ekle", Toast.LENGTH_LONG).show(); return;
+                }
+                getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.minecraft.net/msaprofile/mygames/editskin")));
+              });
+            }
+            private MinecraftAccount account() {
+              try { return PojavProfile.getCurrentProfileContent(getContext(), null); } catch (Exception e) { return null; }
+            }
+            private void show() {
+              MinecraftAccount acc = account();
+              Bitmap face = acc == null ? null : acc.getSkinFace();
+              int z = (int)(36 * getResources().getDisplayMetrics().density);
+              BitmapDrawable d = new BitmapDrawable(getResources(), face != null ? Bitmap.createScaledBitmap(face, z, z, false)
+                  : Bitmap.createBitmap(new int[]{0xFF6B4A8E}, 1, 1, Bitmap.Config.ARGB_8888));
+              d.setBounds(0, 0, z, z);
+              setCompoundDrawables(d, null, null, null);
+              setText(acc == null ? "Avatarım" : acc.username);
+            }
+            @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(refresh); }
+            @Override protected void onDetachedFromWindow() { removeCallbacks(refresh); super.onDetachedFromWindow(); }
+          }
+          """, encoding='utf-8')
+          f=M/'res/layout-land/fragment_launcher.xml'; t=f.read_text(encoding='utf-8')
+          assert '</FrameLayout>' in t
+          f.write_text(t.replace('</FrameLayout>','<com.kdt.mcgui.VenusAvatar android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|left" android:layout_margin="10dp" android:paddingLeft="10dp" android:paddingRight="14dp" android:drawablePadding="10dp" android:background="@drawable/venus_glass" android:textColor="#FFFFFF"/>\n</FrameLayout>'),encoding='utf-8')
           PY
       - name: APK derle
         run: |
