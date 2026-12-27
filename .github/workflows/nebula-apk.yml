@@ -9,7 +9,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download kaynak --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output src.zip
+          gh release download Kaynak --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output src.zip
           unzip -q src.zip
       - uses: actions/setup-java@v4
         with:
