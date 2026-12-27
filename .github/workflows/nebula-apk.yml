@@ -1,0 +1,36 @@
+name: Nebula APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Zip indir ve ac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download kaynak --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --output src.zip
+          unzip -q src.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: JRE 8 indir
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: NebulaLauncher-Android/app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+      - name: APK derle
+        working-directory: NebulaLauncher-Android
+        run: |
+          chmod +x gradlew scripts/languagelist_updater.sh
+          ./scripts/languagelist_updater.sh
+          ./gradlew :app_pojavlauncher:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NebulaLauncher-APK
+          path: NebulaLauncher-Android/app_pojavlauncher/build/outputs/apk/debug/*.apk
