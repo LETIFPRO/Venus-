@@ -1,0 +1,57 @@
+name: Venus Launcher APK
+# Amethyst (LGPL-3.0, AngelAuraMC; PojavLauncher tabanli) uzerine Venus markasi
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          ref: b0c24f8b7646aeda6dba23bdbb1c71d778ef904f
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: JRE 8 indir
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+          gradle-version: '9.6.1'
+      - name: Venus markasini uygula
+        run: |
+          R=app_pojavlauncher/src/main/res
+          G=app_pojavlauncher/build.gradle
+          sed -i 's/org\.angelauramc\.amethyst/org.venuslauncher.app/g; s/"Amethyst (Debug)"/"Venüs Launcher"/g; s/"Amethyst"/"Venüs Launcher"/g' $G
+          sed -i "/applicationIdSuffix '.debug'/d; s/org\.venuslauncher\.app\(\.scoped\.[a-z]*folder\)\?\.debug/org.venuslauncher.app\1/g" $G
+          sed -i 's/>Amethyst/>Venüs Launcher/g' $R/values*/strings.xml
+          sed -i 's/#9649b8/#E0A340/; s/#181818/#17121F/; s/#242424/#221A30/; s/#232323/#221A30/' $R/values/colors.xml
+          cat > $R/drawable/venus_bg.xml <<'X'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#17121F"/></shape>
+          X
+          cat > $R/drawable/venus_fg.xml <<'X'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:strokeColor="#E0A340" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M54,32a15,15 0,1 1,-0.1 0M54,62V80M45,71H63"/>
+          </vector>
+          X
+          sed -i 's#@mipmap/ic_launcher_background#@drawable/venus_bg#; s#@mipmap/ic_launcher_foreground#@drawable/venus_fg#' $R/mipmap-anydpi*/ic_launcher*.xml
+          grep -q 'org.venuslauncher.app' $G
+      - name: APK derle
+        run: |
+          ./scripts/languagelist_updater.sh
+          gradle :app_pojavlauncher:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VenusLauncher-APK
+          path: app_pojavlauncher/build/outputs/apk/debug/*.apk
