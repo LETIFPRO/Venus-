@@ -50,55 +50,96 @@ jobs:
       - name: Venus arayuz ve ayarlar
         run: |
           python3 - <<'PY'
-          import re,pathlib
+          import pathlib,base64
           M=pathlib.Path('app_pojavlauncher/src/main')
           def put(p,s):
-              f=M/p; f.parent.mkdir(exist_ok=True); f.write_text(s,encoding='utf-8')
+              f=M/p; f.parent.mkdir(parents=True,exist_ok=True); f.write_text(s,encoding='utf-8')
           def sub(p,a,b):
               f=M/p; t=f.read_text(encoding='utf-8'); assert a in t,(p,a); f.write_text(t.replace(a,b,1),encoding='utf-8')
           A='xmlns:android="http://schemas.android.com/apk/res/android"'
-          # yatay mod
           sub('AndroidManifest.xml','android:name=".LauncherActivity"','android:name=".LauncherActivity"\n            android:screenOrientation="sensorLandscape"')
-          # performans varsayilanlari
           J='java/net/kdt/pojavlaunch/prefs/LauncherPreferences.java'
           sub(J,'findBestResolution(ctx, isDevicePowerful))/100f','Math.min(75, findBestResolution(ctx, isDevicePowerful)))/100f')
           sub(J,'"force_vsync", isDevicePowerful','"force_vsync", false')
-          # gorunum ve animasyon
-          put('res/drawable/venus_sky.xml',f'<shape {A}><gradient android:angle="315" android:startColor="#2B1B45" android:centerColor="#17121F" android:endColor="#3A2413"/></shape>')
-          put('res/drawable/venus_card.xml',f'<ripple {A} android:color="#55E0A340"><item><shape><solid android:color="#CC221A30"/><corners android:radius="14dp"/><stroke android:width="1dp" android:color="#66E0A340"/></shape></item></ripple>')
-          put('res/animator/venus_press.xml',f'<selector {A}><item android:state_pressed="true"><set><objectAnimator android:propertyName="scaleX" android:valueTo="0.95" android:duration="90"/><objectAnimator android:propertyName="scaleY" android:valueTo="0.95" android:duration="90"/></set></item><item><set><objectAnimator android:propertyName="scaleX" android:valueTo="1" android:duration="150"/><objectAnimator android:propertyName="scaleY" android:valueTo="1" android:duration="150"/></set></item></selector>')
-          put('res/anim/venus_in.xml',f'<set {A} android:duration="350" android:interpolator="@android:interpolator/decelerate_cubic"><alpha android:fromAlpha="0" android:toAlpha="1"/><translate android:fromXDelta="15%" android:toXDelta="0"/></set>')
-          put('res/anim/venus_list.xml',f'<layoutAnimation {A} android:animation="@anim/venus_in" android:delay="0.15"/>')
-          # ana ekran
-          def btn(i,text,icon):
-              return f'''<com.kdt.mcgui.LauncherMenuButton android:id="@+id/{i}" style="@style/LauncherMenuButton.Universal"
-           android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="4dp"
-           android:background="@drawable/venus_card" android:stateListAnimator="@animator/venus_press"
-           android:drawableStart="{icon}" android:text="{text}"/>\n'''
-          def row(a,b):
-              return '<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">\n'+a+b+'</LinearLayout>\n'
-          grid=(row(btn('news_button','@string/mcl_tab_wiki','@drawable/ic_menu_news'),btn('discord_button','@string/mcl_button_discord','@drawable/ic_discord'))
-           +row(btn('custom_control_button','@string/mcl_option_customcontrol','@drawable/ic_menu_custom_controls'),btn('install_jar_button','@string/main_install_jar_file','@drawable/ic_menu_install_jar'))
-           +row(btn('share_logs_button','@string/main_share_logs','@android:drawable/ic_menu_share'),btn('open_files_button','@string/mcl_button_open_directory','@drawable/ic_folder')))
-          put('res/layout-land/fragment_launcher.xml',f'''<LinearLayout {A} xmlns:app="http://schemas.android.com/apk/res-auto"
-           android:id="@+id/fragment_menu_main" android:layout_width="match_parent" android:layout_height="match_parent"
-           android:background="@drawable/venus_sky" android:orientation="horizontal" android:padding="10dp">
-          <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:orientation="vertical" android:layout_marginEnd="8dp">
-          <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center"
-           android:text="♀ VENÜS" android:textColor="#E0A340" android:textSize="@dimen/_24sdp" android:textStyle="bold" android:letterSpacing="0.2"/>
-          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/venus_card">
-          <com.kdt.mcgui.mcVersionSpinner android:id="@+id/mc_version_spinner" android:layout_width="0dp" android:layout_height="@dimen/_40sdp" android:layout_weight="1"
+          # simge
+          (M/'res/drawable/venus_icon.jpg').write_bytes(base64.b64decode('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'))
+          put('res/drawable/venus_fg.xml',f'<bitmap {A} android:src="@drawable/venus_icon" android:gravity="fill"/>')
+          put('res/drawable/venus_glass.xml',f'<ripple {A} android:color="#55FFFFFF"><item><shape><solid android:color="#33FFFFFF"/><corners android:radius="18dp"/></shape></item></ripple>')
+          put('res/drawable/venus_gold.xml',f'<ripple {A} android:color="#66FFFFFF"><item><shape><gradient android:startColor="#FFC56B" android:endColor="#E86A92"/><corners android:radius="40dp"/></shape></item></ripple>')
+          P='package com.kdt.mcgui;\nimport android.content.Context;\nimport android.graphics.*;\nimport android.util.AttributeSet;\nimport android.view.*;\n'
+          # hareketli arka plan
+          put('java/com/kdt/mcgui/VenusSky.java',P+'''public class VenusSky extends View {
+            private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG), bg=new Paint();
+            private final float[][] s=new float[110][4];
+            public VenusSky(Context c, AttributeSet a){ super(c,a); java.util.Random r=new java.util.Random(7);
+              for(float[] x:s) for(int i=0;i<4;i++) x[i]=r.nextFloat(); }
+            @Override protected void onSizeChanged(int w,int h,int ow,int oh){
+              bg.setShader(new LinearGradient(0,0,w,h,new int[]{0xFF0B2036,0xFF17143A,0xFF2A0A38},null,Shader.TileMode.CLAMP)); }
+            private void glow(Canvas c,float x,float y,float r,int color){
+              p.setShader(new RadialGradient(x,y,r,color,color&0x00FFFFFF,Shader.TileMode.CLAMP)); c.drawCircle(x,y,r,p); p.setShader(null); }
+            @Override protected void onDraw(Canvas c){
+              float w=getWidth(),h=getHeight(); double t=android.os.SystemClock.uptimeMillis()/1000.0;
+              c.drawRect(0,0,w,h,bg);
+              glow(c,w*(0.2f+0.08f*(float)Math.sin(t*0.23)),h*0.3f,h*0.7f,0x552E7BC4);
+              glow(c,w*(0.8f+0.08f*(float)Math.cos(t*0.19)),h*0.75f,h*0.8f,0x55A23C9E);
+              for(float[] x:s){ float px=(float)((x[0]*w+t*(4+x[2]*22))%w), py=x[1]*h;
+                int al=(int)(110+120*Math.abs(Math.sin(t*(0.5+x[3])+x[3]*9)));
+                p.setColor((al<<24)|0xFFF1DC); c.drawCircle(px,py,1+x[2]*2.5f,p); }
+              float m=(float)((t%7)/1.2);
+              if(m<1){ float mx=w*(0.1f+0.6f*m), my=h*(0.05f+0.35f*m); p.setStrokeWidth(3);
+                p.setShader(new LinearGradient(mx-w*0.08f,my-h*0.047f,mx,my,0x00FFFFFF,0xFFFFE0A0,Shader.TileMode.CLAMP));
+                c.drawLine(mx-w*0.08f,my-h*0.047f,mx,my,p); p.setShader(null); }
+              postInvalidateOnAnimation();
+            }
+          }
+          ''')
+          # animasyonlu dugme
+          put('java/com/kdt/mcgui/VenusButton.java',P+'''import android.animation.*;
+          import android.graphics.drawable.Drawable;
+          import android.view.animation.PathInterpolator;
+          public class VenusButton extends android.widget.Button {
+            private ObjectAnimator pulse; private boolean shown;
+            public VenusButton(Context c, AttributeSet a){ super(c,a); setStateListAnimator(null); setAllCaps(false);
+              Drawable d=getCompoundDrawables()[1];
+              if(d!=null){ int z=(int)(30*getResources().getDisplayMetrics().density); d.setBounds(0,0,z,z); setCompoundDrawables(null,d,null,null); } }
+            @Override protected void onAttachedToWindow(){ super.onAttachedToWindow();
+              int order=getTag()==null?0:Integer.parseInt(getTag().toString());
+              if(!shown){ shown=true; setAlpha(0); setScaleX(0.6f); setScaleY(0.6f);
+                animate().alpha(1).scaleX(1).scaleY(1).setStartDelay(100+order*60).setDuration(550)
+                  .setInterpolator(new PathInterpolator(0.2f,1.3f,0.3f,1f)).start(); }
+              if(order==0){ pulse=ObjectAnimator.ofFloat(this,"translationY",0f,-10f); pulse.setDuration(1400);
+                pulse.setRepeatCount(-1); pulse.setRepeatMode(ValueAnimator.REVERSE); pulse.start(); } }
+            @Override protected void onDetachedFromWindow(){ if(pulse!=null) pulse.cancel(); super.onDetachedFromWindow(); }
+            @Override public boolean onTouchEvent(MotionEvent e){ int k=e.getActionMasked();
+              if(k==MotionEvent.ACTION_DOWN) animate().scaleX(0.92f).scaleY(0.92f).setStartDelay(0).setDuration(120).start();
+              if(k==MotionEvent.ACTION_UP||k==MotionEvent.ACTION_CANCEL) animate().scaleX(1).scaleY(1).setStartDelay(0).setDuration(220).start();
+              return super.onTouchEvent(e); }
+          }
+          ''')
+          # simetrik ana ekran
+          tiles=[('news_button','mcl_tab_wiki','@drawable/ic_menu_news'),('discord_button','mcl_button_discord','@drawable/ic_discord'),
+           ('custom_control_button','mcl_option_customcontrol','@drawable/ic_menu_custom_controls'),('install_jar_button','main_install_jar_file','@drawable/ic_menu_install_jar'),
+           ('share_logs_button','main_share_logs','@android:drawable/ic_menu_share'),('open_files_button','mcl_button_open_directory','@drawable/ic_folder')]
+          dock=''.join(f'''<com.kdt.mcgui.VenusButton android:id="@+id/{i}" android:tag="{n}" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+           android:layout_margin="4dp" android:padding="6dp" android:gravity="center" android:background="@drawable/venus_glass" android:textColor="#FFFFFF" android:textSize="11sp"
+           android:maxLines="2" android:drawableTop="{d}" android:text="@string/{s}"/>\n''' for n,(i,s,d) in enumerate(tiles,1))
+          put('res/layout-land/fragment_launcher.xml',f'''<FrameLayout {A} xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/fragment_menu_main" android:layout_width="match_parent" android:layout_height="match_parent">
+          <com.kdt.mcgui.VenusSky android:layout_width="match_parent" android:layout_height="match_parent"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:padding="10dp" android:clipChildren="false">
+          <TextView android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="V E N Ü S" android:textColor="#FFFFFF" android:textSize="@dimen/_22sdp"/>
+          <LinearLayout android:layout_width="@dimen/_260sdp" android:layout_height="wrap_content" android:background="@drawable/venus_glass">
+          <View android:layout_width="@dimen/_36sdp" android:layout_height="1dp"/>
+          <com.kdt.mcgui.mcVersionSpinner android:id="@+id/mc_version_spinner" android:layout_width="0dp" android:layout_height="@dimen/_36sdp" android:layout_weight="1"
            android:background="@android:color/transparent" android:drawableEnd="@drawable/spinner_arrow" app:drawableEndSize="@dimen/_12sdp"
-           app:drawableEndPadding="@dimen/_1sdp" app:drawableStartIntegerScaling="true" app:drawableStartSize="@dimen/_36sdp"/>
-          <ImageButton android:id="@+id/edit_profile_button" android:layout_width="@dimen/_40sdp" android:layout_height="@dimen/_40sdp"
-           android:background="?android:attr/selectableItemBackground" android:src="@drawable/ic_edit_profile"/>
+           app:drawableEndPadding="@dimen/_1sdp" app:drawableStartIntegerScaling="true" app:drawableStartSize="@dimen/_30sdp"/>
+          <ImageButton android:id="@+id/edit_profile_button" android:layout_width="@dimen/_36sdp" android:layout_height="@dimen/_36sdp" android:background="?android:attr/selectableItemBackground" android:src="@drawable/ic_edit_profile"/>
           </LinearLayout>
-          <com.kdt.mcgui.MineButton android:id="@+id/play_button" android:layout_width="match_parent" android:layout_height="@dimen/_48sdp"
-           android:layout_marginTop="8dp" android:text="@string/main_play" android:textAllCaps="true" android:stateListAnimator="@animator/venus_press"/>
+          <com.kdt.mcgui.VenusButton android:id="@+id/play_button" android:tag="0" android:layout_width="@dimen/_180sdp" android:layout_height="@dimen/_42sdp" android:layout_marginTop="14dp" android:layout_marginBottom="6dp"
+           android:background="@drawable/venus_gold" android:text="@string/main_play" android:textColor="#1E1438" android:textStyle="bold" android:textSize="@dimen/_15sdp"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="@dimen/_70sdp" android:layout_marginTop="8dp">
+          {dock}</LinearLayout>
           </LinearLayout>
-          <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:orientation="vertical" android:layoutAnimation="@anim/venus_list">
-          {grid}</LinearLayout>
-          </LinearLayout>''')
+          </FrameLayout>''')
           PY
       - name: APK derle
         run: |
