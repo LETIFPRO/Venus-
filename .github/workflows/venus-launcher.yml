@@ -47,6 +47,59 @@ jobs:
           X
           sed -i 's#@mipmap/ic_launcher_background#@drawable/venus_bg#; s#@mipmap/ic_launcher_foreground#@drawable/venus_fg#' $R/mipmap-anydpi*/ic_launcher*.xml
           grep -q 'org.venuslauncher.app' $G
+      - name: Venus arayuz ve ayarlar
+        run: |
+          python3 - <<'PY'
+          import re,pathlib
+          M=pathlib.Path('app_pojavlauncher/src/main')
+          def put(p,s):
+              f=M/p; f.parent.mkdir(exist_ok=True); f.write_text(s,encoding='utf-8')
+          def sub(p,a,b):
+              f=M/p; t=f.read_text(encoding='utf-8'); assert a in t,(p,a); f.write_text(t.replace(a,b,1),encoding='utf-8')
+          A='xmlns:android="http://schemas.android.com/apk/res/android"'
+          # yatay mod
+          sub('AndroidManifest.xml','android:name=".LauncherActivity"','android:name=".LauncherActivity"\n            android:screenOrientation="sensorLandscape"')
+          # performans varsayilanlari
+          J='java/net/kdt/pojavlaunch/prefs/LauncherPreferences.java'
+          sub(J,'findBestResolution(ctx, isDevicePowerful))/100f','Math.min(75, findBestResolution(ctx, isDevicePowerful)))/100f')
+          sub(J,'"force_vsync", isDevicePowerful','"force_vsync", false')
+          # gorunum ve animasyon
+          put('res/drawable/venus_sky.xml',f'<shape {A}><gradient android:angle="315" android:startColor="#2B1B45" android:centerColor="#17121F" android:endColor="#3A2413"/></shape>')
+          put('res/drawable/venus_card.xml',f'<ripple {A} android:color="#55E0A340"><item><shape><solid android:color="#CC221A30"/><corners android:radius="14dp"/><stroke android:width="1dp" android:color="#66E0A340"/></shape></item></ripple>')
+          put('res/animator/venus_press.xml',f'<selector {A}><item android:state_pressed="true"><set><objectAnimator android:propertyName="scaleX" android:valueTo="0.95" android:duration="90"/><objectAnimator android:propertyName="scaleY" android:valueTo="0.95" android:duration="90"/></set></item><item><set><objectAnimator android:propertyName="scaleX" android:valueTo="1" android:duration="150"/><objectAnimator android:propertyName="scaleY" android:valueTo="1" android:duration="150"/></set></item></selector>')
+          put('res/anim/venus_in.xml',f'<set {A} android:duration="350" android:interpolator="@android:interpolator/decelerate_cubic"><alpha android:fromAlpha="0" android:toAlpha="1"/><translate android:fromXDelta="15%" android:toXDelta="0"/></set>')
+          put('res/anim/venus_list.xml',f'<layoutAnimation {A} android:animation="@anim/venus_in" android:delay="0.15"/>')
+          # ana ekran
+          def btn(i,text,icon):
+              return f'''<com.kdt.mcgui.LauncherMenuButton android:id="@+id/{i}" style="@style/LauncherMenuButton.Universal"
+           android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" android:layout_margin="4dp"
+           android:background="@drawable/venus_card" android:stateListAnimator="@animator/venus_press"
+           android:drawableStart="{icon}" android:text="{text}"/>\n'''
+          def row(a,b):
+              return '<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">\n'+a+b+'</LinearLayout>\n'
+          grid=(row(btn('news_button','@string/mcl_tab_wiki','@drawable/ic_menu_news'),btn('discord_button','@string/mcl_button_discord','@drawable/ic_discord'))
+           +row(btn('custom_control_button','@string/mcl_option_customcontrol','@drawable/ic_menu_custom_controls'),btn('install_jar_button','@string/main_install_jar_file','@drawable/ic_menu_install_jar'))
+           +row(btn('share_logs_button','@string/main_share_logs','@android:drawable/ic_menu_share'),btn('open_files_button','@string/mcl_button_open_directory','@drawable/ic_folder')))
+          put('res/layout-land/fragment_launcher.xml',f'''<LinearLayout {A} xmlns:app="http://schemas.android.com/apk/res-auto"
+           android:id="@+id/fragment_menu_main" android:layout_width="match_parent" android:layout_height="match_parent"
+           android:background="@drawable/venus_sky" android:orientation="horizontal" android:padding="10dp">
+          <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:orientation="vertical" android:layout_marginEnd="8dp">
+          <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center"
+           android:text="♀ VENÜS" android:textColor="#E0A340" android:textSize="@dimen/_24sdp" android:textStyle="bold" android:letterSpacing="0.2"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/venus_card">
+          <com.kdt.mcgui.mcVersionSpinner android:id="@+id/mc_version_spinner" android:layout_width="0dp" android:layout_height="@dimen/_40sdp" android:layout_weight="1"
+           android:background="@android:color/transparent" android:drawableEnd="@drawable/spinner_arrow" app:drawableEndSize="@dimen/_12sdp"
+           app:drawableEndPadding="@dimen/_1sdp" app:drawableStartIntegerScaling="true" app:drawableStartSize="@dimen/_36sdp"/>
+          <ImageButton android:id="@+id/edit_profile_button" android:layout_width="@dimen/_40sdp" android:layout_height="@dimen/_40sdp"
+           android:background="?android:attr/selectableItemBackground" android:src="@drawable/ic_edit_profile"/>
+          </LinearLayout>
+          <com.kdt.mcgui.MineButton android:id="@+id/play_button" android:layout_width="match_parent" android:layout_height="@dimen/_48sdp"
+           android:layout_marginTop="8dp" android:text="@string/main_play" android:textAllCaps="true" android:stateListAnimator="@animator/venus_press"/>
+          </LinearLayout>
+          <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:orientation="vertical" android:layoutAnimation="@anim/venus_list">
+          {grid}</LinearLayout>
+          </LinearLayout>''')
+          PY
       - name: APK derle
         run: |
           ./scripts/languagelist_updater.sh
