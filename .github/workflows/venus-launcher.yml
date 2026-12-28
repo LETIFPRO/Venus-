@@ -188,54 +188,124 @@ jobs:
       - name: Venus avatar
         run: |
           python3 - <<'PY'
-          import pathlib
+          import pathlib,glob
           M=pathlib.Path('app_pojavlauncher/src/main')
-          (M/'java/com/kdt/mcgui/VenusAvatar.java').write_text("""package com.kdt.mcgui;
-          import android.content.*;
-          import android.graphics.Bitmap;
-          import android.graphics.drawable.BitmapDrawable;
-          import android.net.Uri;
-          import android.util.AttributeSet;
-          import android.widget.Toast;
-          import net.kdt.pojavlaunch.PojavProfile;
-          import net.kdt.pojavlaunch.value.MinecraftAccount;
-          public class VenusAvatar extends android.widget.Button {
-            private final Runnable refresh = new Runnable() { public void run() { show(); postDelayed(this, 2000); } };
-            public VenusAvatar(Context c, AttributeSet a) {
-              super(c, a); setAllCaps(false); setStateListAnimator(null);
-              setOnClickListener(v -> {
-                MinecraftAccount acc = account();
-                if (acc == null || acc.isLocal()) {
-                  Toast.makeText(getContext(), "Skin için Microsoft hesabı ekle", Toast.LENGTH_LONG).show(); return;
-                }
-                getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.minecraft.net/msaprofile/mygames/editskin")));
-              });
+          def sub(p,a,b):
+              f=M/p; t=f.read_text(encoding='utf-8'); assert a in t,(p,a); f.write_text(t.replace(a,b,1),encoding='utf-8')
+          def java(n,s): (M/f'java/com/kdt/mcgui/{n}.java').write_text('package com.kdt.mcgui;\nimport android.content.*;\nimport android.graphics.*;\nimport android.view.*;\n'+s,encoding='utf-8')
+          java('VenusSkin','''public class VenusSkin {
+            public static java.io.File file(Context c){ return new java.io.File(c.getFilesDir(),"venus_skin.png"); }
+            public static Bitmap load(Context c){
+              Bitmap b=BitmapFactory.decodeFile(file(c).getPath());
+              if(b!=null && b.getWidth()==64) return b;
+              b=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888); Canvas g=new Canvas(b); Paint p=new Paint();
+              int[][] r={{0,0,32,16,0xFFE8B48A},{0,0,32,8,0xFF4B2A6B},{0,8,8,3,0xFF4B2A6B},{16,8,16,3,0xFF4B2A6B},{9,11,2,2,0xFF2A1A50},{13,11,2,2,0xFF2A1A50},
+                {16,16,24,16,0xFFE0A340},{40,16,16,16,0xFFE0A340},{32,48,16,16,0xFFE0A340},{0,16,16,16,0xFF2E3A78},{16,48,16,16,0xFF2E3A78}};
+              for(int[] a:r){ p.setColor(a[4]); g.drawRect(a[0],a[1],a[0]+a[2],a[1]+a[3],p); }
+              return b;
             }
-            private MinecraftAccount account() {
-              try { return PojavProfile.getCurrentProfileContent(getContext(), null); } catch (Exception e) { return null; }
-            }
-            private void show() {
-              MinecraftAccount acc = account();
-              Bitmap face = acc == null ? null : acc.getSkinFace();
-              int z = (int)(36 * getResources().getDisplayMetrics().density);
-              BitmapDrawable d = new BitmapDrawable(getResources(), face != null ? Bitmap.createScaledBitmap(face, z, z, false)
-                  : Bitmap.createBitmap(new int[]{0xFF6B4A8E}, 1, 1, Bitmap.Config.ARGB_8888));
-              d.setBounds(0, 0, z, z);
-              setCompoundDrawables(d, null, null, null);
-              setText(acc == null ? "Avatarım" : acc.username);
-            }
-            @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(refresh); }
-            @Override protected void onDetachedFromWindow() { removeCallbacks(refresh); super.onDetachedFromWindow(); }
           }
-          """, encoding='utf-8')
+          ''')
+          java('VenusModel','''public class VenusModel extends View {
+            private Bitmap skin; private float angle=0.5f, lastX; private boolean drag;
+            private final Paint paint=new Paint();
+            public VenusModel(Context c){ super(c); skin=VenusSkin.load(c); }
+            public void reload(){ skin=VenusSkin.load(getContext()); invalidate(); }
+            @Override public boolean onTouchEvent(MotionEvent e){
+              if(e.getAction()==MotionEvent.ACTION_MOVE){ angle+=(e.getX()-lastX)*0.012f; }
+              drag=e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE; lastX=e.getX(); return true; }
+            @Override protected void onDraw(Canvas g){
+              boolean old=skin.getHeight()==32;
+              int[][] box={{0,-12,8,8,8,0,0},{0,-2,8,12,4,16,16},{-6,-2,4,12,4,40,16},{6,-2,4,12,4,old?40:32,old?16:48},{-2,10,4,12,4,0,16},{2,10,4,12,4,old?0:16,old?16:48}};
+              java.util.ArrayList<float[]> faces=new java.util.ArrayList<>();
+              float k=getHeight()/38f, cx=getWidth()/2f, cy=getHeight()/2f;
+              for(int[] b:box){ int w=b[2],h=b[3],d=b[4],u=b[5],v=b[6];
+                int[][] f={{-1,-1,1, 1,-1,1, -1,1,1, u+d,v+d,w,h, 0,0,1},{1,-1,-1, -1,-1,-1, 1,1,-1, u+2*d+w,v+d,w,h, 0,0,-1},
+                  {-1,-1,-1, -1,-1,1, -1,1,-1, u,v+d,d,h, -1,0,0},{1,-1,1, 1,-1,-1, 1,1,1, u+d+w,v+d,d,h, 1,0,0},{-1,-1,-1, 1,-1,-1, -1,-1,1, u+d,v,w,d, 0,-1,0}};
+                for(int[] q:f){ if(rot(q[13],q[14],q[15])[2]<=0.001f) continue;
+                  float[] out=new float[11];
+                  for(int i=0;i<3;i++){ float[] p=rot(b[0]+q[i*3]*w/2f, b[1]+q[i*3+1]*h/2f, q[i*3+2]*d/2f); out[i*2]=cx+p[0]*k; out[i*2+1]=cy+p[1]*k; }
+                  out[6]=rot(b[0]+q[13]*w/2f, b[1]+q[14]*h/2f, q[15]*d/2f)[2];
+                  out[7]=q[9]; out[8]=q[10]; out[9]=q[11]; out[10]=q[12]; faces.add(out); } }
+              java.util.Collections.sort(faces,(a,c)->Float.compare(a[6],c[6]));
+              for(float[] f:faces){ int w=(int)f[9], h=(int)f[10];
+                Bitmap part=Bitmap.createBitmap(skin,(int)f[7],(int)f[8],w,h);
+                Matrix m=new Matrix(); m.setPolyToPoly(new float[]{0,0,w,0,0,h},0,f,0,3); g.drawBitmap(part,m,paint); }
+              if(!drag) angle+=0.008f;
+              postInvalidateOnAnimation();
+            }
+            private float[] rot(float x,float y,float z){
+              float c=(float)Math.cos(angle), s=(float)Math.sin(angle), t=0.2f, ct=(float)Math.cos(t), st=(float)Math.sin(t);
+              float x1=x*c+z*s, z1=-x*s+z*c;
+              return new float[]{x1, y*ct+z1*st, -y*st+z1*ct}; }
+          }
+          ''')
+          java('VenusAvatarActivity','''import android.app.Activity;
+          import android.os.Bundle;
+          import android.widget.*;
+          public class VenusAvatarActivity extends Activity {
+            private VenusModel model;
+            @Override protected void onCreate(Bundle b){ super.onCreate(b);
+              FrameLayout root=new FrameLayout(this); root.addView(new VenusSky(this,null),-1,-1);
+              LinearLayout row=new LinearLayout(this); row.setPadding(40,40,40,40); root.addView(row,-1,-1);
+              model=new VenusModel(this); row.addView(model,new LinearLayout.LayoutParams(0,-1,1));
+              LinearLayout col=new LinearLayout(this); col.setOrientation(1); col.setGravity(Gravity.CENTER); row.addView(col,new LinearLayout.LayoutParams(0,-1,1));
+              button(col,"Skin seç (PNG)",v->{ Intent i=new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/png"); startActivityForResult(i,7); });
+              button(col,"Varsayılan karakter",v->{ VenusSkin.file(this).delete(); model.reload(); });
+              button(col,"Hesap ekle / değiştir",v->{ VenusAvatar.openAccounts=true; finish(); });
+              button(col,"Geri",v->finish());
+              setContentView(root); }
+            private void button(LinearLayout col,String text,View.OnClickListener l){
+              Button x=new Button(this); x.setText(text); x.setAllCaps(false); x.setTextColor(Color.WHITE);
+              android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(); d.setColor(0x44FFFFFF); d.setCornerRadius(50);
+              x.setBackground(d); x.setOnClickListener(l);
+              LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(20,12,20,12); col.addView(x,p); }
+            @Override protected void onActivityResult(int req,int res,Intent data){ super.onActivityResult(req,res,data);
+              if(req!=7||res!=RESULT_OK||data==null||data.getData()==null) return;
+              try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){
+                Bitmap s=BitmapFactory.decodeStream(in);
+                if(s==null||s.getWidth()!=64||(s.getHeight()!=64&&s.getHeight()!=32)){ Toast.makeText(this,"64x64 bir skin dosyası seç",1).show(); return; }
+                try(java.io.FileOutputStream o=new java.io.FileOutputStream(VenusSkin.file(this))){ s.compress(Bitmap.CompressFormat.PNG,100,o); }
+                model.reload();
+              } catch(Exception e){ Toast.makeText(this,"Skin açılamadı",1).show(); }
+            }
+          }
+          ''')
+          java('VenusAvatar','''import android.graphics.drawable.BitmapDrawable;
+          import android.util.AttributeSet;
+          public class VenusAvatar extends android.widget.Button {
+            static boolean openAccounts;
+            public VenusAvatar(Context c, AttributeSet a){ super(c,a); setAllCaps(false); setStateListAnimator(null); setText("Avatarım");
+              setOnClickListener(v->getContext().startActivity(new Intent(getContext(),VenusAvatarActivity.class))); }
+            private void show(){ int z=(int)(36*getResources().getDisplayMetrics().density);
+              Bitmap face=Bitmap.createBitmap(VenusSkin.load(getContext()),8,8,8,8);
+              BitmapDrawable d=new BitmapDrawable(getResources(),Bitmap.createScaledBitmap(face,z,z,false)); d.setBounds(0,0,z,z); setCompoundDrawables(d,null,null,null); }
+            @Override public void onWindowFocusChanged(boolean f){ super.onWindowFocusChanged(f); if(!f) return; show();
+              if(openAccounts){ openAccounts=false; View s=getRootView().findViewById(net.kdt.pojavlaunch.R.id.account_spinner); if(s!=null) s.performClick(); } }
+            @Override protected void onAttachedToWindow(){ super.onAttachedToWindow(); show(); }
+          }
+          ''')
           f=M/'res/layout-land/fragment_launcher.xml'; t=f.read_text(encoding='utf-8')
-          assert '</FrameLayout>' in t
           f.write_text(t.replace('</FrameLayout>','<com.kdt.mcgui.VenusAvatar android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|left" android:layout_margin="10dp" android:paddingLeft="10dp" android:paddingRight="14dp" android:drawablePadding="10dp" android:background="@drawable/venus_glass" android:textColor="#FFFFFF"/>\n</FrameLayout>'),encoding='utf-8')
+          sub('res/layout-land/activity_pojav_launcher.xml','android:id="@+id/account_spinner"','android:id="@+id/account_spinner"\n        android:visibility="invisible"')
+          sub('AndroidManifest.xml','android:name=".TestStorageActivity"','android:name=".TestStorageActivity"\n            android:screenOrientation="sensorLandscape"')
+          sub('AndroidManifest.xml','</application>','<activity android:name="com.kdt.mcgui.VenusAvatarActivity" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>\n    </application>')
+          sub('res/layout-land/fragment_launcher.xml','android:id="@+id/news_button"','android:id="@+id/news_button" android:visibility="gone"')
+          # ayar simgeleri
+          icons={'ic_setting_video':('#E86A92','M15,14L35,24L15,34Z'),'ic_menu_custom_controls':('#7C5CE0','M20,10H28V20H38V28H28V38H20V28H10V20H20Z'),
+           'ic_setting_java_runtime':('#E0A340','M28,8L14,27H23L20,40L34,21H25Z'),'ic_setting_misc':('#2E9BB5','M24,8L28,20L40,24L28,28L24,40L20,28L8,24L20,20Z')}
+          for n,(col,path) in icons.items():
+              (M/f'res/drawable/venus_{n}.xml').write_text(f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="40dp" android:height="40dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="{col}" android:pathData="M12,0H36Q48,0 48,12V36Q48,48 36,48H12Q0,48 0,36V12Q0,0 12,0Z"/><path android:fillColor="#FFFFFF" android:pathData="{path}"/></vector>')
+          for x in glob.glob(str(M/'res/xml/pref_*.xml')):
+              p=pathlib.Path(x); t=p.read_text(encoding='utf-8')
+              for n in icons: t=t.replace(f'"@drawable/{n}"',f'"@drawable/venus_{n}"')
+              p.write_text(t,encoding='utf-8')
           PY
       - name: APK derle
         run: |
           ./scripts/languagelist_updater.sh
           gradle :app_pojavlauncher:assembleDebug
+          mv app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk app_pojavlauncher/build/outputs/apk/debug/VenusLauncher.apk
       - uses: actions/upload-artifact@v4
         with:
           name: VenusLauncher-APK
